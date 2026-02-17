@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Random Note</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #121212;
+    color: #fff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    user-select: none;
+  }
+
+  .container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 400px;
+    min-height: 100vh;
+    padding: 24px;
+  }
+
+  .header { text-align: center; padding-top: 32px; }
+  .header h1 { font-size: 28px; font-weight: 700; }
+  .header .subtitle { font-size: 14px; color: #bdbdbd; margin-top: 8px; }
+
+  .note-area { text-align: center; }
+
+  .note-circle {
+    width: 200px;
+    height: 200px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #78909c;
+    transition: background-color 0.3s ease;
+    margin: 0 auto;
+  }
+
+  .note-circle .note-text {
+    font-size: 96px;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  .note-circle .note-text.sharp { font-size: 72px; }
+
+  .progress {
+    font-size: 14px;
+    color: #bdbdbd;
+    margin-top: 16px;
+    min-height: 40px;
+  }
+
+  .progress .cycles {
+    font-size: 12px;
+    color: #9e9e9e;
+    margin-top: 4px;
+  }
+
+  .controls { width: 100%; }
+
+  .toggle-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #1e1e1e;
+    border-radius: 12px;
+    padding: 14px 20px;
+  }
+
+  .toggle-label .title { font-size: 16px; font-weight: 500; }
+  .toggle-label .desc { font-size: 12px; color: #9e9e9e; margin-top: 2px; }
+
+  .switch {
+    position: relative;
+    width: 52px;
+    height: 28px;
+    flex-shrink: 0;
+    margin-left: 16px;
+  }
+
+  .switch input { opacity: 0; width: 0; height: 0; }
+
+  .slider {
+    position: absolute;
+    inset: 0;
+    background: #424242;
+    border-radius: 28px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .slider::before {
+    content: '';
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    left: 3px;
+    bottom: 3px;
+    background: #bdbdbd;
+    border-radius: 50%;
+    transition: transform 0.2s, background 0.2s;
+  }
+
+  .switch input:checked + .slider { background: #66bb6a; }
+  .switch input:checked + .slider::before { transform: translateX(24px); background: #fff; }
+
+  .next-btn {
+    width: 100%;
+    height: 64px;
+    margin-top: 20px;
+    border: none;
+    border-radius: 16px;
+    background: #2196f3;
+    color: #fff;
+    font-size: 20px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .next-btn:hover { background: #1e88e5; }
+  .next-btn:active { background: #1976d2; }
+
+  .spacer { height: 24px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1>Random Note</h1>
+    <div class="subtitle" id="modeLabel">True Random</div>
+  </div>
+
+  <div class="note-area">
+    <div class="note-circle" id="noteCircle">
+      <span class="note-text" id="noteText">&mdash;</span>
+    </div>
+    <div class="progress" id="progress"></div>
+  </div>
+
+  <div class="controls">
+    <div class="toggle-row">
+      <div class="toggle-label">
+        <div class="title">No Repeat Mode</div>
+        <div class="desc">Each note once, then reset</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="modeToggle">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <button class="next-btn" id="nextBtn">Get First Note</button>
+    <div class="spacer"></div>
+  </div>
+</div>
+
+<script>
+  const ALL_NOTES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+
+  const NOTE_COLORS = {
+    'C':  '#EF5350', 'C♯': '#EC407A',
+    'D':  '#AB47BC', 'D♯': '#7E57C2',
+    'E':  '#5C6BC0', 'F':  '#42A5F5',
+    'F♯': '#29B6F6', 'G':  '#26C6DA',
+    'G♯': '#26A69A', 'A':  '#66BB6A',
+    'A♯': '#FFA726', 'B':  '#FF7043',
+  };
+
+  let trueRandom = true;
+  let remaining = [];
+  let totalCycles = 0;
+  let currentNote = null;
+
+  const noteCircle = document.getElementById('noteCircle');
+  const noteText   = document.getElementById('noteText');
+  const modeLabel  = document.getElementById('modeLabel');
+  const progress   = document.getElementById('progress');
+  const modeToggle = document.getElementById('modeToggle');
+  const nextBtn    = document.getElementById('nextBtn');
+
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function resetDeck() {
+    remaining = shuffle(ALL_NOTES);
+    totalCycles++;
+  }
+
+  function nextNote() {
+    if (trueRandom) {
+      currentNote = ALL_NOTES[Math.floor(Math.random() * ALL_NOTES.length)];
+    } else {
+      if (remaining.length === 0) resetDeck();
+      currentNote = remaining.pop();
+    }
+    render();
+  }
+
+  function render() {
+    if (currentNote) {
+      noteText.textContent = currentNote;
+      noteText.className = 'note-text' + (currentNote.length > 1 ? ' sharp' : '');
+      noteCircle.style.backgroundColor = NOTE_COLORS[currentNote];
+      nextBtn.textContent = 'Next Note';
+    } else {
+      noteText.innerHTML = '&mdash;';
+      noteText.className = 'note-text';
+      noteCircle.style.backgroundColor = '#78909c';
+      nextBtn.textContent = 'Get First Note';
+    }
+
+    modeLabel.textContent = trueRandom ? 'True Random' : 'No Repeat (cycle through all 12)';
+
+    if (!trueRandom && currentNote) {
+      const shown = ALL_NOTES.length - remaining.length;
+      let html = shown + ' / ' + ALL_NOTES.length + ' notes shown';
+      if (totalCycles > 1) {
+        html += '<div class="cycles">Cycles completed: ' + (totalCycles - 1) + '</div>';
+      }
+      progress.innerHTML = html;
+    } else {
+      progress.innerHTML = '';
+    }
+  }
+
+  modeToggle.addEventListener('change', () => {
+    trueRandom = !modeToggle.checked;
+    currentNote = null;
+    remaining = [];
+    totalCycles = 0;
+    render();
+  });
+
+  nextBtn.addEventListener('click', nextNote);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      nextNote();
+    }
+  });
+
+  render();
+</script>
+
+</body>
+</html>
